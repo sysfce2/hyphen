@@ -12,8 +12,8 @@ if (!defined $ARGV[1]) {
 }
 $fn = $ARGV[0];
 if (!-e $fn) { $fn = "hyphen.us"; }
-open HYPH, $fn;
-open OUT, ">$ARGV[1]";
+open HYPH, '<', $fn or die "$fn: $!\n";
+open OUT, '>', $ARGV[1] or die "$ARGV[1]: $!\n";
 $encoding = $ARGV[2];
 $lhmin = $ARGV[3];
 $rhmin = $ARGV[4];
@@ -21,21 +21,16 @@ if (defined $encoding) { print OUT "$encoding\n"; }
 if (defined $lhmin) { print OUT "LEFTHYPHENMIN $lhmin\n"; }
 if (defined $rhmin) { print OUT "RIGHTHYPHENMIN $rhmin\n"; }
 
-# keep header
+# Copy the leading comment block to the output. Once the first rule line
+# has been seen, later comment lines are dropped instead of copied, and
+# every rule line including the first one is processed.
+my $inheader = 1;
 while (<HYPH>)
 {
     if (/^%/) {
-        print OUT "$_";
+        print OUT "$_" if $inheader;
     } else {
-        last;
-    }
-}
-
-while (<HYPH>)
-{
-    if (/^%/) {
-        #comment, ignore
-    } else {
+        $inheader = 0;
         $_ =~ s/%.*$//g;
         for (split ' ', $_) {
             if (/^(.+)\/([^,]+),([0-9]+),([0-9]+)$/) {
@@ -67,7 +62,9 @@ while (<HYPH>)
                 $pattab{$pat} = $origpat;
                 $repltab{$pat} = $repl;
                 $replbeg{$pat} = 0;
-                $repllen{$pat} = enclen($pat);
+                # the whole pattern is cut, its dots excluded
+                ($letters = $pat) =~ s/\.//g;
+                $repllen{$pat} = enclen($letters);
             } elsif (/^(.+)$/) {
                 $origpat = $1;
                 $pat = $1;

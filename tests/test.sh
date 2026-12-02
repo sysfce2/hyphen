@@ -1,6 +1,6 @@
-#!/bin/bash
+#!/bin/sh
 
-function check_valgrind_log () {
+check_valgrind_log () {
 if [ "$VALGRIND" != "" ]; then
   if [ -f $TEMPDIR/test.pid* ]; then
     log=`ls $TEMPDIR/test.pid*`
@@ -23,36 +23,29 @@ if [ "$VALGRIND" != "" ]; then
 fi
 }
 
-if [ -d ../../_build/../tests ]; then
-  TESTDIR="../../tests"
-else
-  TESTDIR="."
-fi
+TESTDIR="${srcdir:-.}"
 
 TEMPDIR="./testSubDir"
 NAME="$1"
 
-if [ ! -d $TEMPDIR ]; then
-  mkdir $TEMPDIR
-fi
+mkdir -p $TEMPDIR
 
-shopt -s expand_aliases
-
-alias example='../libtool --mode=execute -dlopen ../.libs/libhyphen*.la ../example'
+EXAMPLE='../libtool --mode=execute -dlopen ../.libs/libhyphen*.la ../example'
 
 if [ "$VALGRIND" != "" ]; then
   rm -f $TEMPDIR/test.pid*
   if [ ! -d $TEMPDIR/badlogs ]; then
     mkdir $TEMPDIR/badlogs
   fi
-  if [ ! -f ../.libs/lt-example ]; then
+  if [ ! -x ../example ]; then
     echo "Use make check before Valgrind tests"
   else
-  alias example='../libtool --mode=execute -dlopen ../.libs/libhyphen*.la valgrind --tool=$VALGRIND --leak-check=yes --show-reachable=yes --log-file=$TEMPDIR/test.pid ../example'
+  EXAMPLE="../libtool --mode=execute -dlopen ../.libs/libhyphen*.la valgrind --tool=$VALGRIND --leak-check=yes --show-reachable=yes --log-file=$TEMPDIR/test.pid ../example"
   fi
 fi
 
-example $TESTDIR/$1 $TESTDIR/$2 >$TEMPDIR/test.out$$
+# Windows builds write CRLF line endings, the expected files have LF.
+$EXAMPLE $TESTDIR/$1 $TESTDIR/$2 | LC_ALL=C tr -d '\r' >$TEMPDIR/test.out$$
 diff $TEMPDIR/test.out$$ $TESTDIR/$3 || exit 1
 #diff $TEMPDIR/test.out$$ $TESTDIR/$3 && rm -f $TEMPDIR/*$$ || exit 1
 
